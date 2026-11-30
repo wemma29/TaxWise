@@ -64,20 +64,24 @@ async function inflate(bytes: Uint8Array) {
   return s;
 }
 
-export async function extractPdfSection(res: Response, opts: { anchor: string; requires: string; context?: string[]; maxBytes?: number }) {
+export async function extractPdfSection(res: Response, opts: { anchor: string; requires: string; context?: string[]; maxBytes?: number; additionalSections?: { anchor: string; requires: string }[] }) {
   if (!res.body) throw new Error("empty PDF body");
   const reader = res.body.getReader();
   const maxBytes = opts.maxBytes ?? 20_000_000;
   let buf = "", read = 0, firstPage = "", section = "";
   const context: string[] = [];
+  const selectors = [opts, ...(opts.additionalSections ?? [])];
+  const located = new Map<string, string>();
+  const normalize = (s: string) => s.replace(/\s+/g, " ").trim();
+  const missing = () => selectors.filter((s) => !located.has(s.anchor)).map((s) => s.anchor).join('", "');
   try {
     for (;;) {
       const s = buf.search(/>>\s*stream\r?\n/);
       const end = s >= 0 ? buf.indexOf("endstream", s) : -1;
       if (s < 0 || end < 0) {
-        if (read >= maxBytes) throw new Error(`section "${opts.anchor}" not found in first ${maxBytes} bytes`);
+        if (read >= maxBytes) throw new Error(`section "${missing()}" not found in first ${maxBytes} bytes`);
         const { done, value } = await reader.read();
-        if (done) throw new Error(`section "${opts.anchor}" not found in PDF`);
+        if (done) throw new Error(`section "${missing()}" not found in PDF`);
         read += value.length;
         for (let i = 0; i < value.length; i += 8192) buf += String.fromCharCode(...value.subarray(i, i + 8192));
         continue;
@@ -97,7 +101,13 @@ export async function extractPdfSection(res: Response, opts: { anchor: string; r
         const at = text.replace(/\s+/g, " ").indexOf(marker);
         if (at >= 0) context.push(text.replace(/\s+/g, " ").slice(Math.max(0, at - 200), at + 500));
       }
-      if (text.includes(opts.anchor) && text.includes(opts.requires)) { section = text; break; }
+      for (const selector of selectors) {
+        if (!located.has(selector.anchor) && normalize(text).includes(normalize(selector.anchor)) && normalize(text).includes(normalize(selector.requires))) located.set(selector.anchor, text);
+      }
+      if (located.size === selectors.length) {
+        section = [...new Set(selectors.map((s) => located.get(s.anchor) ?? ""))].join("\n\n");
+        break;
+      }
     }
   } finally {
     await reader.cancel().catch(() => {});

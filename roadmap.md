@@ -27,3 +27,8 @@
 - [x] Diagnose source coverage, ranking, excerpts and verification for the exact scenario.
 - [x] Add targeted IRS coverage and arithmetic guidance without changing safeguards.
 - [x] Run the automated suite and three exact live checks; report separately without publishing.
+
+# 2026 unemployment and general filing requirements
+- [x] Reproduce the exact question and inspect live unemployment, withholding and 2026 filing evidence.
+- [x] Fix targeted source coverage/routing and explanation guidance while preserving safeguards.
+- [x] Run the full automated suite and three exact live checks; report each without publishing.

@@ -1,8 +1,8 @@
-import { identifyTaxTopics, isSelfEmploymentQuestion, type TaxTopic } from "./tax-topics";
+import { identifyTaxTopics, isSelfEmploymentQuestion, isUnemploymentQuestion, usesDependentFilingChart, type TaxTopic } from "./tax-topics";
 import { extractPdfSection } from "./pdf-text.server";
 
 // pdf: official PDFs are streamed only until the named section is found, so huge publications stay cheap.
-type IrsSource = { title: string; url: string; categories: TaxTopic[]; keywords: string; selfEmployment?: boolean; pdf?: { anchor: string; requires: string; context?: string[] } };
+type IrsSource = { title: string; url: string; categories: TaxTopic[]; keywords: string; selfEmployment?: boolean; htmlSection?: string; pdf?: { anchor: string; requires: string; context?: string[] } };
 // Curated URLs are routing metadata, never tax evidence; excerpts come from live IRS responses.
 export const IRS_CATALOG: IrsSource[] = [
   { title: "Gig economy tax center", url: "https://www.irs.gov/businesses/gig-economy-tax-center", categories: ["income"], selfEmployment: true, keywords: "gig freelance translation zelle cash payment income report no 1099 1099-k 1099-nec part-time temporary side work" },
@@ -31,6 +31,8 @@ export const IRS_CATALOG: IrsSource[] = [
   { title: "Topic No. 401, Wages and Salaries", url: "https://www.irs.gov/taxtopics/tc401", categories: ["income"], keywords: "wages salaries salary w2 w-2 compensation employer" },
   { title: "Topic No. 403, Interest Received", url: "https://www.irs.gov/taxtopics/tc403", categories: ["income"], keywords: "interest bank savings taxable nontaxable bond" },
   { title: "Unemployment compensation", url: "https://www.irs.gov/individuals/employees/unemployment-compensation", categories: ["income"], keywords: "unemployment compensation benefits taxable 1099-g box 1 schedule 1 line 7 report withheld withholding" },
+  { title: "Topic No. 418, Unemployment Compensation", url: "https://www.irs.gov/taxtopics/tc418", categories: ["income"], keywords: "unemployment benefits compensation taxable income 1099-g box 1 box 4 schedule 1 form 1040 report withheld withholding" },
+  { title: "Publication 505 (2026), Tax Withholding and Estimated Tax", url: "https://www.irs.gov/publications/p505", categories: ["income"], keywords: "2026 unemployment benefits compensation 1099-g box 1 box 4 withholding withheld wages income tax estimated payments refund", htmlSection: "Unemployment Compensation" },
   { title: "Instructions for Form 1040 (2025)", url: "https://www.irs.gov/instructions/i1040gi", categories: ["income"], keywords: "schedule 1 line 7 unemployment compensation 1099-g box 1 report form 1040 additional income instructions" },
   { title: "About Form 1099-G, Certain Government Payments", url: "https://www.irs.gov/forms-pubs/about-form-1099-g", categories: ["income"], keywords: "1099-g certain government payments unemployment compensation box 1" },
   { title: "Taxable income", url: "https://www.irs.gov/filing/taxable-income", categories: ["income"], keywords: "taxable nontaxable income gross gifts inheritance" },
@@ -43,7 +45,7 @@ export const IRS_CATALOG: IrsSource[] = [
   { title: "Education credits - AOTC and LLC", url: "https://www.irs.gov/credits-deductions/individuals/education-credits-aotc-and-llc", categories: ["credits"], keywords: "education credits american opportunity aotc lifetime learning llc tuition student enrollment expenses" },
   { title: "Adoption Credit", url: "https://www.irs.gov/credits-deductions/individuals/adoption-credit", categories: ["credits"], keywords: "adoption credit qualified expenses child" },
   { title: "Instructions for Schedule D (Form 1040)", url: "https://www.irs.gov/instructions/i1040sd", categories: ["investments"], keywords: "capital gains losses loss limitation carryforward carryforwards schedule d net short-term long-term" },
-  { title: "Publication 4012 (2026 returns), Chart B – For Children and Other Dependents", url: "https://www.irs.gov/pub/irs-pdf/p4012.pdf", categories: ["filing_status", "dependents", "income"], keywords: "dependent dependents filing requirement requirements threshold thresholds must file need file required return claimed claim parents parent earned unearned gross income w2 wages salary chart 2026",
+  { title: "Publication 4012 (2026 returns), Filing Requirements", url: "https://www.irs.gov/pub/irs-pdf/p4012.pdf", categories: ["filing_status", "dependents", "income"], keywords: "dependent dependents single filing requirement requirements threshold thresholds must file need file required return claimed claim parents parent earned unearned gross income w2 wages salary unemployment withholding refund chart 2026",
     pdf: { anchor: "Chart B – For Children and Other Dependents", requires: "You must file a return if any of the following apply", context: ["AND at the end of 2026"] } },
 ];
 
@@ -68,6 +70,7 @@ export function rankIrsSources(query: string) {
   const topics = identifyTaxTopics(query);
   if (!topics.length) return [];
   const selfEmployment = isSelfEmploymentQuestion(query);
+  const unemployment = isUnemploymentQuestion(query);
   const q = new Set(terms(query));
   const ranked = IRS_CATALOG.filter((source) => source.categories.some((topic) => topics.includes(topic)))
     // Personal freelance queries must not be routed to unemployment/1099-G or a dependent chart.
@@ -81,6 +84,17 @@ export function rankIrsSources(query: string) {
     .filter(({ score }) => score >= 2)
     .sort((a, b) => b.score - a.score);
   const best = ranked[0]?.score ?? 0;
+  if (unemployment && !selfEmployment) {
+    // Reporting, withholding and filing evidence must survive incidental keyword ranking.
+    const coreSlugs = ["tc418", "unemployment-compensation", "p505"];
+    if (/\b2026\b/.test(query)) coreSlugs.push("p4012.pdf");
+    if (/\b2025\b/.test(query)) coreSlugs.push("i1040gi");
+    const core = coreSlugs.flatMap((slug) => {
+      const source = IRS_CATALOG.find((s) => s.url.endsWith(slug));
+      return source ? [{ source, score: ranked.find((r) => r.source === source)?.score ?? 0 }] : [];
+    });
+    return [...core, ...ranked.filter((r) => !core.some((c) => c.source === r.source) && r.score >= Math.max(2, best * 0.45))].slice(0, 6);
+  }
   if (selfEmployment) {
     // Preserve complementary evidence even when incidental query words dominate lexical scores.
     const coreUrls = ["gig-economy-tax-center", "self-employed-individuals-tax-center", "schedule-c-schedule-se", "i1040sc"];
@@ -109,15 +123,33 @@ export async function searchIrs(query: string, fetchPage: typeof fetch = fetch) 
       let text: string;
       if (s.pdf) {
         // A located PDF section is evidence as a whole; it is not narrowed by keyword blocks.
-        const pdf = await extractPdfSection(res, s.pdf);
+        const selection = s.url.endsWith("p4012.pdf") && !usesDependentFilingChart(query)
+          ? { anchor: "Chart A – For Most People Who Must File", requires: "income was at least", context: ["AND at the end of 2026"], additionalSections: [
+              { anchor: "Chart C – Other Situations When You Must File", requires: "conditions below apply for 2026" },
+              // This page contains the Chart C continuation AND Chart D. Its heading uses
+              // an unsupported font glyph, so identify the page by its intact heading/body.
+              { anchor: "Chart C – Other Situations When You Must File (cont'd)", requires: "You had income tax withheld" },
+            ] }
+          : s.pdf;
+        const pdf = await extractPdfSection(res, selection);
         const section = pdf.section.replace(/\s+/g, " ").trim();
-        results.push({ title: s.title, url: s.url, categories: s.categories, excerpt: [...pdf.context, section].join(" … ").slice(0, 8000) });
+        results.push({ title: s.title, url: s.url, categories: s.categories, excerpt: [...pdf.context, section].join(" … ") });
         return;
       } else {
         const html = await res.text();
         // Keep page/year context and whole nearby blocks so lists of eligibility tests survive extraction.
         const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ?? html;
         text = strip(main);
+        if (s.htmlSection) {
+          const headings = [...main.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)];
+          const at = headings.findIndex((h) => strip(h[2] ?? "").toLowerCase() === s.htmlSection?.toLowerCase());
+          const heading = headings[at];
+          if (!heading) throw new Error(`section "${s.htmlSection}" not found in live HTML`);
+          const next = headings.slice(at + 1).find((h) => Number(h[1]) <= Number(heading[1]));
+          const section = strip(main.slice(heading.index, next?.index ?? main.length));
+          results.push({ title: s.title, url: s.url, categories: s.categories, excerpt: [text.slice(0, 700), section].join(" … ").slice(0, 8000) });
+          return;
+        }
       }
       const blocks = text.match(/[\s\S]{1,700}(?:\s|$)/g) ?? [];
       const top = blocks.map((x, i) => ({ x, i, score: terms(x).filter((t) => q.has(t)).length }))

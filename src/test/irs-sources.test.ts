@@ -13,8 +13,8 @@ const cases = [
 
 describe("categorized official IRS retrieval", () => {
   it("retains all previous sources and covers all six categories with unique official URLs", () => {
-    expect(IRS_CATALOG).toHaveLength(39);
-    expect(new Set(IRS_CATALOG.map((s) => s.url)).size).toBe(39);
+    expect(IRS_CATALOG).toHaveLength(41);
+    expect(new Set(IRS_CATALOG.map((s) => s.url)).size).toBe(41);
     for (const topic of TAX_TOPICS) expect(IRS_CATALOG.some((s) => s.categories.includes(topic))).toBe(true);
     for (const s of IRS_CATALOG) expect(new URL(s.url).origin).toBe("https://www.irs.gov");
     for (const slug of ["tc409", "p550", "p544", "p551", "tc701", "tc559", "tc404", "tc703", "digital-assets", "tc501", "tc751", "tc451", "i1040gi", "about-form-1099-g"]) {
@@ -28,7 +28,7 @@ describe("categorized official IRS retrieval", () => {
     const fetched: string[] = [];
     const r = await searchIrs(question, async (url) => {
       fetched.push(String(url));
-      return new Response(`<main><p>${question} Live evidence marker 4821 with relevant requirements and limitations.</p></main>`);
+      return new Response(`<main><h2>Unemployment Compensation</h2><p>${question} Live evidence marker 4821 with relevant requirements and limitations.</p></main>`);
     });
     expect(r.results.length).toBeGreaterThan(0);
     expect(fetched).toEqual(ranked.map((r) => r.source.url));
@@ -61,7 +61,7 @@ describe("categorized official IRS retrieval", () => {
     const ranked = rankIrsSources(question);
     expect(ranked.some((r) => r.source.url.endsWith("/unemployment-compensation"))).toBe(true);
     expect(ranked.some((r) => r.source.url.endsWith("i1040gi"))).toBe(true);
-    const r = await searchIrs(question, async () => new Response("<main><p>Unemployment compensation is taxable income. You should receive a Form 1099-G showing in box 1 the total unemployment compensation paid to you in 2025. Report this amount on Schedule 1 (Form 1040), line 7.</p></main>"));
+    const r = await searchIrs(question, async () => new Response("<main><h2>Unemployment Compensation</h2><p>Unemployment compensation is taxable income. You should receive a Form 1099-G showing in box 1 the total unemployment compensation paid to you in 2025. Report this amount on Schedule 1 (Form 1040), line 7.</p></main>"));
     expect(r.results.map((s) => s.url)).toEqual(ranked.map((x) => x.source.url));
     expect(r.results.every((s) => s.excerpt.includes("1099-G"))).toBe(true);
   });

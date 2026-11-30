@@ -5,6 +5,16 @@ export function isSelfEmploymentQuestion(question: string): boolean {
   return /\b(self[ -]employ\w*|freelanc\w*|gig(?: work| income| economy)?|independent contractor[s]?|sole propriet\w*|schedule [cs]e?\b|business (?:income|expenses|net profit)|1099[ -](?:nec|k)|zelle)\b/i.test(question);
 }
 
+export function isUnemploymentQuestion(question: string): boolean {
+  return /\b(unemployment|jobless|1099[ -]g)\b/i.test(question);
+}
+
+export function usesDependentFilingChart(question: string): boolean {
+  // A negative claimability statement must not route a nondependent to Chart B.
+  const remaining = question.replace(/\b(?:nobody|no one) can claim me(?: as a dependent)?|\b(?:cannot|can't) be claimed(?: as a dependent)?|\b(?:not|am not|aren't|isn't) a dependent|\bno dependents(?: of my own)?/gi, "");
+  return /\b(dependents?|parents?\s+(?:are\s+)?claiming|claim(?:s|ed|ing)? me)\b/i.test(remaining);
+}
+
 const topicPatterns: Record<TaxTopic, RegExp> = {
   filing_status: /\b(filing status(?:es)?|single|married|marriage|divorced|head of household|surviving spouse|widow|widower|jointly|separately)\b/i,
   dependents: /\b(dependent[s]?|qualifying child|qualifying relative|claim my (child|parent|mother|father)|residency|support test|claim(?:s|ed|ing)? me|filing requirements?|filing thresholds?|(?:need|have|required) to file|must file|earned income|unearned income)\b/i,

@@ -32,3 +32,8 @@
 - [x] Reproduce the exact question and inspect live unemployment, withholding and 2026 filing evidence.
 - [x] Fix targeted source coverage/routing and explanation guidance while preserving safeguards.
 - [x] Run the full automated suite and three exact live checks; report each without publishing.
+
+# Fintech frontend redesign
+- [x] Rebuild the homepage around a compact hero, topic shortcuts, chat composer, and conversational results.
+- [x] Restyle calculation approval and add Tax Topics and About navigation pages without changing backend behavior.
+- [x] Run regression tests and verify research, approval, citations, errors, and mobile layout in the preview.

@@ -49,6 +49,8 @@
   --font-sans: var(--font-sans);
   --font-serif: var(--font-serif);
   --color-ring-offset-background: var(--background);
+  --shadow-card: 0 8px 24px -20px color-mix(in oklab, var(--primary) 32%, transparent);
+  --shadow-soft: 0 22px 55px -30px color-mix(in oklab, var(--primary) 38%, transparent);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -65,22 +67,23 @@
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(1 0 0);
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.004 250);
   --foreground: oklch(0.24 0.06 260);
-  --card: oklch(0.99 0.003 250);
+  --card: oklch(1 0 0);
   --card-foreground: oklch(0.24 0.06 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.24 0.06 260);
-  --primary: oklch(0.3 0.09 262);
+  --primary: oklch(0.28 0.085 262);
   --primary-foreground: oklch(0.98 0.005 250);
-  --secondary: oklch(0.96 0.01 250);
+  --secondary: oklch(0.955 0.012 250);
   --secondary-foreground: oklch(0.3 0.09 262);
-  --muted: oklch(0.965 0.006 250);
-  --muted-foreground: oklch(0.5 0.03 258);
-  --accent: oklch(0.6 0.12 158);
+  --muted: oklch(0.96 0.008 250);
+  --muted-foreground: oklch(0.48 0.03 258);
+  --accent: oklch(0.5 0.115 158);
   --accent-foreground: oklch(0.99 0 0);
-  --accent-soft: oklch(0.96 0.03 158);
+  --accent-soft: oklch(0.955 0.028 158);
+  --gradient-hero: linear-gradient(145deg, var(--card) 0%, var(--background) 58%, var(--accent-soft) 145%);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(0.91 0.012 255);
@@ -116,8 +119,9 @@
   --secondary-foreground: oklch(0.984 0.003 247.858);
   --muted: oklch(0.279 0.041 260.031);
   --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
+  --accent: oklch(0.7 0.12 158);
+  --accent-foreground: oklch(0.16 0.04 158);
+  --accent-soft: oklch(0.25 0.045 158);
   --destructive: oklch(0.704 0.191 22.216);
   --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 10%);
@@ -136,6 +140,10 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+}
+
+@utility bg-hero {
+  background-image: var(--gradient-hero);
 }
 
 @layer base {

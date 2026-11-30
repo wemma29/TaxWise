@@ -22,3 +22,8 @@
 - [x] Scope the no-arithmetic rule to capital gains and permit explicit basic threshold arithmetic.
 - [x] Add a no-calculator regression test and run the full test suite.
 - [x] Rerun the exact 2026 dependent-filing scenario live.
+
+# Mixed W-2 and freelance income retrieval
+- [x] Diagnose source coverage, ranking, excerpts and verification for the exact scenario.
+- [x] Add targeted IRS coverage and arithmetic guidance without changing safeguards.
+- [x] Run the automated suite and three exact live checks; report separately without publishing.

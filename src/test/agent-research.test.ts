@@ -96,4 +96,26 @@ describe("research safety and missing facts", () => {
     expect(r.continuation?.pending).toBeDefined();
     expect(r.calculation).toBeUndefined();
   });
+  it("allows mixed-income basic arithmetic with retrieved citations and no capital-gain approval or execution", async () => {
+    const gig = "https://www.irs.gov/businesses/gig-economy-tax-center";
+    const se = "https://www.irs.gov/businesses/small-businesses-self-employed/self-employed-individuals-tax-center";
+    let executions = 0;
+    const r = await runAgentLoop({
+      question: "I'm 21 years old, single, and nobody can claim me as a dependent. During 2026, I earned $5,000 working part-time at a restaurant (W-2 income) and $7,000 doing freelance translation work paid through Zelle and cash. I received no 1099. I spent $500 on supplies and other expenses related to the translation work. Do I need to report both sources of income, and do I owe taxes?",
+      model: modelFor(`[VERIFIED] Report wages and freelance receipts even in cash with no 1099. Assuming the expenses are allowable: $7,000 - $500 = $6,500 net freelance profit; $5,000 + $6,500 = $11,500 combined income before other adjustments. Schedule C reports profit; Schedule SE applies to net self-employment earnings of $400 or more. Self-employment tax is separate from income tax, and exact liability needs more facts. Gig economy tax center: ${gig}. Self-employed individuals tax center: ${se}. Educational only.`),
+      search: async () => ({ results: [
+        { title: "Gig economy tax center", url: gig, excerpt: "Report gig income even without a 1099 and even when paid in cash." },
+        { title: "Self-employed individuals tax center", url: se, excerpt: "Subtract business expenses from business income for net profit. File if net earnings from self-employment are $400 or more. Use Schedule C and Schedule SE. Self-employment tax is Social Security and Medicare, not income tax." },
+      ], errors: [] }),
+      calculate: () => { executions++; throw new Error("No capital-gain calculation for basic freelance arithmetic"); },
+    });
+    expect(r.verified).toBe(true);
+    expect(r.iterations).toBe(2);
+    expect(r.stoppedByGuard).toBe(false);
+    expect(r.continuation).toBeUndefined();
+    expect(r.calculation).toBeUndefined();
+    expect(executions).toBe(0);
+    expect(r.trace.filter((t) => t.type === "tool_call").map((t) => t.tool)).toEqual(["search_irs"]);
+    expect(r.sources.map((s) => s.url)).toEqual([gig, se]);
+  });
 });
